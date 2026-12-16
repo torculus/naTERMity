@@ -1,5 +1,5 @@
 // naTERMity - an animated nativity terminal screensaver
-// Copyright (C) 2024-2025 Benjamin S Osenbach
+// Copyright (C) 2024-2026 Benjamin S Osenbach
 //
 // Inspired by ChristBASHTree (https://github.com/sergiolepore/ChristBASHTree)
 //
@@ -18,7 +18,7 @@
 
 use clap::Parser;
 #[derive(Parser, Debug)]
-#[command(author = "Benjamin S Osenbach", version = "1.1.0", about = "An animated nativity terminal screensaver", long_about = None)]
+#[command(author = "Benjamin S Osenbach", version = "1.2.0", about = "An animated nativity terminal screensaver", long_about = None)]
 struct Args {
     /// Christmas in July mode
     #[arg(short, long)]
@@ -37,8 +37,9 @@ use crossterm::style::{Color, PrintStyledContent};
 use crossterm::terminal::{size, Clear, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{execute, queue, terminal};
 
-use chrono::{DateTime, Datelike, Local, TimeDelta};
-use rand::{Rng,RngExt};
+//use chrono::{DateTime, Local, TimeDelta};
+use jiff::{Timestamp, ZonedDateTime};
+use rand::{Rng, RngExt};
 use std::{io, io::stdout, thread, time};
 
 const BROWN: Color = Color::Rgb {
@@ -69,7 +70,7 @@ fn main() {
         noel_month = 12;
     }
 
-    let mut dt: chrono::DateTime<Local>;
+    let mut dt: jiff::ZonedDateTime;
     let mut scene: u32;
     let five_min: TimeDelta = TimeDelta::minutes(5);
     let mut round: u16 = 0;
@@ -80,7 +81,7 @@ fn main() {
     execute!(stdout, EnterAlternateScreen, Hide).unwrap();
 
     'outer: loop {
-        dt = Local::now();
+        dt = ZonedDateTime::now();
 
         let christmas;
         match noel_month {
