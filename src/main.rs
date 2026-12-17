@@ -29,7 +29,6 @@ struct Args {
     orthodox: bool,
 }
 
-extern crate crossterm;
 use crossterm::cursor::{Hide, MoveTo, Show};
 use crossterm::event::{poll, read, Event, KeyEventKind};
 use crossterm::style::Stylize;
@@ -37,8 +36,7 @@ use crossterm::style::{Color, PrintStyledContent};
 use crossterm::terminal::{size, Clear, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{execute, queue, terminal};
 
-//use chrono::{DateTime, Local, TimeDelta};
-use jiff::{Timestamp, ZonedDateTime};
+use jiff::{civil::date, Span, TimeZone, ZonedDateTime};
 use rand::{Rng, RngExt};
 use std::{io, io::stdout, thread, time};
 
@@ -70,9 +68,9 @@ fn main() {
         noel_month = 12;
     }
 
-    let mut dt: jiff::ZonedDateTime;
+    let mut now: jiff::ZonedDateTime;
     let mut scene: u32;
-    let five_min: TimeDelta = TimeDelta::minutes(5);
+    let five_min: Span = Span::new().minutes(5);
     let mut round: u16 = 0;
     let mut rng = rand::rng();
 
@@ -81,30 +79,27 @@ fn main() {
     execute!(stdout, EnterAlternateScreen, Hide).unwrap();
 
     'outer: loop {
-        dt = ZonedDateTime::now();
+        now = ZonedDateTime::now();
+        let tz = TimeZone::system()?;
 
-        let christmas;
-        match noel_month {
-            1 => christmas = format!("Jan 6, {} 00:00:00 +0000", dt.year()),
-            7 => christmas = format!("Jul 25, {} 00:00:00 +0000", dt.year()),
-            _ => christmas = format!("Dec 25, {} 00:00:00 +0000", dt.year()),
-        }
+        let christmas = match noel_month {
+            1 => date(now.year(), 1, 6).at(0, 0, 0, 0).in_tz(tz),
+            7 => date(now.year(), 7, 25).at(0, 0, 0, 0).in_tz(tz),
+            _ => date(now.year(), 12, 25).at(0, 0, 0, 0).in_tz(tz),
+        };
 
-        let christmas = christmas.as_str();
-        let christmas = DateTime::parse_from_str(christmas, "%b %d, %Y %H:%M:%S %z").unwrap();
+        let days_before_christmas = (now - christmas).get_days();
 
-        let days_before_christmas = i64::from(dt.ordinal()) - i64::from(christmas.ordinal());
-
-        match days_before_christmas {
+        let scene = match days_before_christmas {
             //Christmas season .. Christmas Adam
-            -24..-1 => scene = 1,
+            -24..-1 => 1,
             //Christmas Eve to 12 days of Christmas
-            -1..13 => scene = 2,
+            -1..13 => 2,
             //Epiphany to Candlemas
-            13..41 => scene = 3,
+            13..41 => 3,
             //Out of season
-            _ => scene = 0,
-        }
+            _ => 0,
+        };
 
         let (mut term_w, mut term_h) = size().unwrap();
 
@@ -144,7 +139,7 @@ fn main() {
             thread::sleep(time::Duration::from_secs(1));
 
             //update the scene every 5 minutes
-            if Local::now() - dt >= five_min {
+            if (ZonedDateTime::now() - now). >= five_min {
                 continue 'outer;
             }
         }
