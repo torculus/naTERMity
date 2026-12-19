@@ -36,7 +36,7 @@ use crossterm::style::{Color, PrintStyledContent};
 use crossterm::terminal::{size, Clear, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{execute, queue, terminal};
 
-use jiff::{civil::date, Span, TimeZone, ZonedDateTime};
+use jiff::{civil::date, SignedDuration, Timestamp, ZonedDateTime};
 use rand::{Rng, RngExt};
 use std::{io, io::stdout, thread, time};
 
@@ -68,9 +68,6 @@ fn main() {
         noel_month = 12;
     }
 
-    let mut now: jiff::ZonedDateTime;
-    let mut scene: u32;
-    let five_min: Span = Span::new().minutes(5);
     let mut round: u16 = 0;
     let mut rng = rand::rng();
 
@@ -79,16 +76,20 @@ fn main() {
     execute!(stdout, EnterAlternateScreen, Hide).unwrap();
 
     'outer: loop {
-        now = ZonedDateTime::now();
-        let tz = TimeZone::system()?;
+        let today = ZonedDateTime::now();
+        let five_min_later = Timestamp::now()
+            .checked_add(SignedDuration::new(5 * 60, 0))
+            .unwrap();
+        let tz = "America/New_York";
 
         let christmas = match noel_month {
-            1 => date(now.year(), 1, 6).at(0, 0, 0, 0).in_tz(tz),
-            7 => date(now.year(), 7, 25).at(0, 0, 0, 0).in_tz(tz),
-            _ => date(now.year(), 12, 25).at(0, 0, 0, 0).in_tz(tz),
-        };
+            1 => date(today.year(), 1, 6).at(0, 0, 0, 0).in_tz(tz),
+            7 => date(today.year(), 7, 25).at(0, 0, 0, 0).in_tz(tz),
+            _ => date(today.year(), 12, 25).at(0, 0, 0, 0).in_tz(tz),
+        }
+        .unwrap();
 
-        let days_before_christmas = (now - christmas).get_days();
+        let days_before_christmas = (today - christmas).get_days();
 
         let scene = match days_before_christmas {
             //Christmas season .. Christmas Adam
@@ -139,7 +140,7 @@ fn main() {
             thread::sleep(time::Duration::from_secs(1));
 
             //update the scene every 5 minutes
-            if (ZonedDateTime::now() - now). >= five_min {
+            if Timestamp::now() >= five_min_later {
                 continue 'outer;
             }
         }
