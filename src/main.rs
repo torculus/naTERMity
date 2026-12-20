@@ -36,8 +36,8 @@ use crossterm::style::{Color, PrintStyledContent};
 use crossterm::terminal::{size, Clear, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{execute, queue, terminal};
 
+use fastrand;
 use jiff::{civil::date, SignedDuration, Timestamp, ZonedDateTime};
-use rand::{Rng, RngExt};
 use std::{io, io::stdout, thread, time};
 
 const BROWN: Color = Color::Rgb {
@@ -69,7 +69,6 @@ fn main() {
     }
 
     let mut round: u16 = 0;
-    let mut rng = rand::rng();
 
     let mut stdout = stdout();
     terminal::enable_raw_mode().unwrap();
@@ -129,7 +128,7 @@ fn main() {
             }
 
             //twinkle stars in sky every second
-            print_sky(term_w, &mut rng).unwrap();
+            print_sky(term_w).unwrap();
             print_star(scene, term_w).unwrap();
             round = (round + 1) % 4;
             if scene > 1 {
@@ -213,7 +212,7 @@ fn print_stable_manger(width: u16, height: u16) -> io::Result<()> {
     )
 }
 
-fn print_sky(width: u16, rng: &mut impl Rng) -> io::Result<()> {
+fn print_sky(width: u16) -> io::Result<()> {
     let mut stdout = stdout();
 
     //clear the sky
@@ -225,8 +224,8 @@ fn print_sky(width: u16, rng: &mut impl Rng) -> io::Result<()> {
 
     for _i in 1..10 {
         //generating (0,0) will throw an error: Goto is one-based
-        let x = rng.random_range(1..width - 1);
-        let y = rng.random_range(1..4);
+        let x = fastrand::u16(1..width - 1);
+        let y = fastrand::u16(1..4);
 
         //set a star at (x,y)
         execute!(stdout, MoveTo(x, y), PrintStyledContent("*".white()))?;
