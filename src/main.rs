@@ -80,7 +80,7 @@ fn main() {
         let five_min_later = Timestamp::now()
             .checked_add(SignedDuration::new(5 * 60, 0))
             .unwrap();
-        let tz = "America/New_York";
+        let tz = today.time_zone().iana_name().ok_or("Etc/GMT").unwrap();
 
         let christmas = match noel_month {
             1 => date(today.year(), 1, 6).at(0, 0, 0, 0).in_tz(tz),
@@ -89,15 +89,16 @@ fn main() {
         }
         .unwrap();
 
-        let days_before_christmas = (today - christmas).get_days();
+        let span = today.until((jiff::Unit::Day, &christmas)).unwrap();
+        let days_till_christmas = span.get_days();
 
-        let scene = match days_before_christmas {
+        let scene = match days_till_christmas {
             //Christmas season .. Christmas Adam
-            -24..-1 => 1,
+            1..24 => 1,
             //Christmas Eve to 12 days of Christmas
-            -1..13 => 2,
+            -12..1 => 2,
             //Epiphany to Candlemas
-            13..41 => 3,
+            -41..-12 => 3,
             //Out of season
             _ => 0,
         };
