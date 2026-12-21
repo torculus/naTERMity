@@ -93,11 +93,11 @@ fn main() {
 
         let scene = match days_till_christmas {
             //Christmas season .. Christmas Adam
-            1..24 => 1,
+            2..24 => 1,
             //Christmas Eve to 12 days of Christmas
-            -12..1 => 2,
+            -11..=1 => 2,
             //Epiphany to Candlemas
-            -41..-12 => 3,
+            -40..=-12 => 3,
             //Out of season
             _ => 0,
         };
