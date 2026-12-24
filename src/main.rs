@@ -18,7 +18,7 @@
 
 use clap::Parser;
 #[derive(Parser, Debug)]
-#[command(author = "Benjamin S Osenbach", version = "1.2.0", about = "An animated nativity terminal screensaver", long_about = None)]
+#[command(author = "Benjamin S Osenbach", version = "2.0.0", about = "An animated nativity terminal screensaver", long_about = None)]
 struct Args {
     /// Christmas in July mode
     #[arg(short, long)]
@@ -57,23 +57,21 @@ const ORANGE: Color = Color::Rgb {
 };
 
 fn main() {
-    let noel_month: u32;
-    let args = Args::parse();
-
-    if args.july {
-        noel_month = 7;
-    } else if args.orthodox {
-        noel_month = 1;
-    } else {
-        noel_month = 12;
-    }
-
-    let mut round: u16 = 0;
-
     let mut stdout = stdout();
     terminal::enable_raw_mode().unwrap();
     execute!(stdout, EnterAlternateScreen, Hide).unwrap();
 
+    let args = Args::parse();
+
+    let noel_month: u32 = if args.july {
+        7
+    } else if args.orthodox {
+        1
+    } else {
+        12
+    };
+
+    //outer loop runs every 5 min to update the scene
     'outer: loop {
         let today = ZonedDateTime::now();
         let five_min_later = Timestamp::now()
@@ -89,7 +87,7 @@ fn main() {
         .unwrap();
 
         let span = today.until((jiff::Unit::Day, &christmas)).unwrap();
-        let days_till_christmas = span.get_days();
+        let days_till_christmas = span.get_days() + 1;
 
         let scene = match days_till_christmas {
             //Christmas season .. Christmas Adam
@@ -105,8 +103,21 @@ fn main() {
         let (mut term_w, mut term_h) = size().unwrap();
 
         print_scene(scene, term_w, term_h);
+        let width = term_w as usize;
 
-        //inner loop runs every second
+        //generating (0,0) will throw an error: Goto is one-based
+        let mut sp = vec![0u16; 3 * width];
+        sp.fill_with(|| fastrand::u16(0..=1));
+
+        //let sp = sp.iter().position(|&x| x == 1);
+        let mut star_positions: Vec<u16> = Vec::new();
+        for (index, value) in sp.into_iter().enumerate() {
+            if value == 1 {
+                star_positions.push(index as u16);
+            }
+        }
+
+        //inner loop runs every second to twinkle stars
         loop {
             if poll(std::time::Duration::from_millis(500)).unwrap() {
                 match read().unwrap() {
@@ -127,17 +138,40 @@ fn main() {
                 }
             }
 
+            //clear the sky
+            execute!(
+                stdout,
+                MoveTo(term_w, 4),
+                Clear(terminal::ClearType::FromCursorUp)
+            )
+            .unwrap();
+
             //twinkle stars in sky every second
-            print_sky(term_w).unwrap();
-            print_star(scene, term_w).unwrap();
-            round = (round + 1) % 4;
-            if scene > 1 {
-                match round {
-                    0 => clear_rays(),
-                    _ => print_rays(term_w, round),
-                }
+            let round = Timestamp::now().as_second() % 2;
+            let twinkle: &str = match round {
+                0 => ".",
+                _ => "*",
+            };
+
+            for i in &star_positions {
+                execute!(
+                    stdout,
+                    MoveTo(i % (width as u16), i / (width as u16)),
+                    PrintStyledContent(twinkle.white())
+                )
+                .unwrap();
             }
-            thread::sleep(time::Duration::from_secs(1));
+
+            print_star(scene, term_w).unwrap();
+
+            //round = (round + 1) % (term_h - 15);
+            //if scene > 1 {
+            //    match round {
+            //        0 => clear_rays(),
+            //        _ => print_rays(term_w, round),
+            //  }
+            //}
+            thread::sleep(time::Duration::from_millis(600));
 
             //update the scene every 5 minutes
             if Timestamp::now() >= five_min_later {
@@ -210,28 +244,6 @@ fn print_stable_manger(width: u16, height: u16) -> io::Result<()> {
         MoveTo(width / 2 - 3, height - 1),
         PrintStyledContent(r#"/ \ / \"#.with(BROWN))
     )
-}
-
-fn print_sky(width: u16) -> io::Result<()> {
-    let mut stdout = stdout();
-
-    //clear the sky
-    execute!(
-        stdout,
-        MoveTo(width, 4),
-        Clear(terminal::ClearType::FromCursorUp)
-    )?;
-
-    for _i in 1..10 {
-        //generating (0,0) will throw an error: Goto is one-based
-        let x = fastrand::u16(1..width - 1);
-        let y = fastrand::u16(1..4);
-
-        //set a star at (x,y)
-        execute!(stdout, MoveTo(x, y), PrintStyledContent("*".white()))?;
-    }
-    //doesn't matter if there aren't 10 stars on each run
-    Ok(())
 }
 
 fn print_star(scene: u32, width: u16) -> io::Result<()> {
@@ -401,12 +413,16 @@ fn print_rays(width: u16, round: u16) {
 
     execute!(
         stdout,
+        MoveTo(width / 2 - 3 - 2 * round, 4 + round),
+        PrintStyledContent("⟋".yellow()),
         MoveTo(width / 2 - 1 - round, 4 + round),
         PrintStyledContent("/".yellow()),
         MoveTo(width / 2, 4 + round),
         PrintStyledContent("|".yellow()),
         MoveTo(width / 2 + 1 + round, 4 + round),
-        PrintStyledContent("\\".yellow())
+        PrintStyledContent("\\".yellow()),
+        MoveTo(width / 2 + 3 + 2 * round, 4 + round),
+        PrintStyledContent("⟍".yellow())
     )
     .unwrap();
 }
