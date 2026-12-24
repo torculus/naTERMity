@@ -164,13 +164,10 @@ fn main() {
 
             print_star(scene, term_w).unwrap();
 
-            //round = (round + 1) % (term_h - 15);
-            //if scene > 1 {
-            //    match round {
-            //        0 => clear_rays(),
-            //        _ => print_rays(term_w, round),
-            //  }
-            //}
+            let ray_round = Timestamp::now().as_second() % 5;
+            if scene > 1 {
+                print_rays(term_w, ray_round as u16);
+            }
             thread::sleep(time::Duration::from_millis(600));
 
             //update the scene every 5 minutes
@@ -411,6 +408,22 @@ fn print_magi(width: u16, height: u16) -> io::Result<()> {
 fn print_rays(width: u16, round: u16) {
     let mut stdout = stdout();
 
+    //clear the rays on the line above
+    if round == 0 {
+        execute!(
+            stdout,
+            MoveTo(1, 8),
+            Clear(terminal::ClearType::CurrentLine),
+        )
+        .unwrap();
+    }
+    execute!(
+        stdout,
+        MoveTo(1, 3 + round),
+        Clear(terminal::ClearType::CurrentLine),
+    )
+    .unwrap();
+
     execute!(
         stdout,
         MoveTo(width / 2 - 3 - 2 * round, 4 + round),
@@ -423,21 +436,6 @@ fn print_rays(width: u16, round: u16) {
         PrintStyledContent("\\".yellow()),
         MoveTo(width / 2 + 3 + 2 * round, 4 + round),
         PrintStyledContent("⟍".yellow())
-    )
-    .unwrap();
-}
-
-fn clear_rays() {
-    let mut stdout = stdout();
-
-    execute!(
-        stdout,
-        MoveTo(1, 5),
-        Clear(terminal::ClearType::CurrentLine),
-        MoveTo(1, 6),
-        Clear(terminal::ClearType::CurrentLine),
-        MoveTo(1, 7),
-        Clear(terminal::ClearType::CurrentLine),
     )
     .unwrap();
 }
