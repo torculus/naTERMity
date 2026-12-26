@@ -100,26 +100,35 @@ fn main() {
             _ => 0,
         };
 
-        let (mut term_w, mut term_h) = size().unwrap();
+        let (term_w, term_h) = size().unwrap();
 
         print_scene(scene, term_w, term_h);
         let width = term_w as usize;
 
+        //create a vector of u16's representing the star's position
         //generating (0,0) will throw an error: Goto is one-based
-        let mut sp = vec![0u16; 3 * width];
-        sp.fill_with(|| fastrand::u16(0..=1));
+        let num_stars = width;
+        let num_cells = (5 * width) as u16;
 
-        //let sp = sp.iter().position(|&x| x == 1);
-        let mut star_positions: Vec<u16> = Vec::new();
-        for (index, value) in sp.into_iter().enumerate() {
-            if value == 1 {
-                star_positions.push(index as u16);
-            }
+        let mut star_positions: Vec<u16> = vec![0u16; num_stars];
+        star_positions.fill_with(|| fastrand::u16(0..num_cells));
+        star_positions.sort_unstable();
+
+        //print out the grey background stars
+        for i in &star_positions {
+            execute!(
+                stdout,
+                MoveTo(i % (width as u16), i / (width as u16)),
+                PrintStyledContent(".".grey())
+            )
+            .unwrap();
         }
+
+        let mut last_pos: u16 = 0;
 
         //inner loop runs every second to twinkle stars
         loop {
-            if poll(std::time::Duration::from_millis(500)).unwrap() {
+            if poll(std::time::Duration::from_millis(200)).unwrap() {
                 match read().unwrap() {
                     Event::Key(event) => {
                         //quit nicely on keypress
@@ -129,37 +138,49 @@ fn main() {
                             std::process::exit(0)
                         }
                     }
-                    Event::Resize(new_w, new_h) => {
-                        term_w = new_w;
-                        term_h = new_h;
-                        print_scene(scene, new_w, new_h)
-                    }
+                    Event::Resize(new_w, new_h) => print_scene(scene, new_w, new_h),
                     _ => {}
                 }
             }
 
-            //clear the sky
             execute!(
                 stdout,
-                MoveTo(term_w, 4),
-                Clear(terminal::ClearType::FromCursorUp)
+                MoveTo(last_pos % (width as u16), last_pos / (width as u16)),
+                PrintStyledContent(".".grey())
             )
             .unwrap();
 
-            //twinkle stars in sky every second
-            let round = Timestamp::now().as_second() % 2;
-            let twinkle: &str = match round {
-                0 => ".",
-                _ => "*",
-            };
-
-            for i in &star_positions {
+            //blank out 1/3 of the stars
+            for i in fastrand::choose_multiple(&star_positions, num_stars / 3) {
                 execute!(
                     stdout,
                     MoveTo(i % (width as u16), i / (width as u16)),
-                    PrintStyledContent(twinkle.white())
+                    PrintStyledContent(" ".grey())
                 )
                 .unwrap();
+            }
+
+            //reveal 1/3 of the stars
+            for i in fastrand::choose_multiple(&star_positions, num_stars / 3) {
+                execute!(
+                    stdout,
+                    MoveTo(i % (width as u16), i / (width as u16)),
+                    PrintStyledContent(".".grey())
+                )
+                .unwrap();
+            }
+
+            //set up one traveling star (*)
+            if let Some(pos) = fastrand::choice(&star_positions) {
+                execute!(
+                    stdout,
+                    MoveTo(pos % (width as u16), pos / (width as u16)),
+                    PrintStyledContent("*".white())
+                )
+                .unwrap();
+
+                //mark this to be reset on the next run
+                last_pos = *pos;
             }
 
             print_star(scene, term_w).unwrap();
@@ -168,7 +189,7 @@ fn main() {
             if scene > 1 {
                 print_rays(term_w, ray_round as u16);
             }
-            thread::sleep(time::Duration::from_millis(600));
+            thread::sleep(time::Duration::from_millis(400));
 
             //update the scene every 5 minutes
             if Timestamp::now() >= five_min_later {
@@ -250,33 +271,33 @@ fn print_star(scene: u32, width: u16) -> io::Result<()> {
             execute!(
                 stdout,
                 MoveTo(width / 2 + 2, 1),
-                PrintStyledContent("*".yellow()),
+                PrintStyledContent("*".yellow().bold()),
                 MoveTo(width / 2, 2),
-                PrintStyledContent("*".yellow()),
+                PrintStyledContent("*".yellow().bold()),
                 MoveTo(width / 2 - 2, 3),
-                PrintStyledContent("*".yellow())
+                PrintStyledContent("*".yellow().bold())
             )
         }
         1 => {
             execute!(
                 stdout,
                 MoveTo(width / 2, 1),
-                PrintStyledContent(".".yellow()),
+                PrintStyledContent(".".yellow().bold()),
                 MoveTo(width / 2 - 2, 2),
-                PrintStyledContent(". * .".yellow()),
+                PrintStyledContent(". * .".yellow().bold()),
                 MoveTo(width / 2, 3),
-                PrintStyledContent(".".yellow())
+                PrintStyledContent(".".yellow().bold())
             )
         }
         _ => {
             execute!(
                 stdout,
                 MoveTo(width / 2, 1),
-                PrintStyledContent(":".yellow()),
+                PrintStyledContent(":".yellow().bold()),
                 MoveTo(width / 2 - 3, 2),
-                PrintStyledContent(".. * ..".yellow()),
+                PrintStyledContent(".. * ..".yellow().bold()),
                 MoveTo(width / 2, 3),
-                PrintStyledContent(":".yellow())
+                PrintStyledContent(":".yellow().bold())
             )
         }
     }
@@ -408,34 +429,33 @@ fn print_magi(width: u16, height: u16) -> io::Result<()> {
 fn print_rays(width: u16, round: u16) {
     let mut stdout = stdout();
 
-    //clear the rays on the line above
-    if round == 0 {
-        execute!(
+    match round {
+        //clear the rays
+        0 => execute!(
             stdout,
+            MoveTo(1, 6),
+            Clear(terminal::ClearType::CurrentLine),
+            MoveTo(1, 7),
+            Clear(terminal::ClearType::CurrentLine),
             MoveTo(1, 8),
             Clear(terminal::ClearType::CurrentLine),
+            MoveTo(1, 9),
+            Clear(terminal::ClearType::CurrentLine),
         )
-        .unwrap();
+        .unwrap(),
+        _ => execute!(
+            stdout,
+            MoveTo(width / 2 - 3 - 2 * round, 5 + round),
+            PrintStyledContent("⟋".yellow()),
+            MoveTo(width / 2 - 1 - round, 5 + round),
+            PrintStyledContent("/".yellow()),
+            MoveTo(width / 2, 5 + round),
+            PrintStyledContent("|".yellow()),
+            MoveTo(width / 2 + 1 + round, 5 + round),
+            PrintStyledContent("\\".yellow()),
+            MoveTo(width / 2 + 3 + 2 * round, 5 + round),
+            PrintStyledContent("⟍".yellow())
+        )
+        .unwrap(),
     }
-    execute!(
-        stdout,
-        MoveTo(1, 3 + round),
-        Clear(terminal::ClearType::CurrentLine),
-    )
-    .unwrap();
-
-    execute!(
-        stdout,
-        MoveTo(width / 2 - 3 - 2 * round, 4 + round),
-        PrintStyledContent("⟋".yellow()),
-        MoveTo(width / 2 - 1 - round, 4 + round),
-        PrintStyledContent("/".yellow()),
-        MoveTo(width / 2, 4 + round),
-        PrintStyledContent("|".yellow()),
-        MoveTo(width / 2 + 1 + round, 4 + round),
-        PrintStyledContent("\\".yellow()),
-        MoveTo(width / 2 + 3 + 2 * round, 4 + round),
-        PrintStyledContent("⟍".yellow())
-    )
-    .unwrap();
 }
