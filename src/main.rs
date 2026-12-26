@@ -80,14 +80,17 @@ fn main() {
         let tz = today.time_zone().iana_name().ok_or("Etc/GMT").unwrap();
 
         let christmas = match noel_month {
-            1 => date(today.year(), 1, 6).at(0, 0, 0, 0).in_tz(tz),
-            7 => date(today.year(), 7, 25).at(0, 0, 0, 0).in_tz(tz),
-            _ => date(today.year(), 12, 25).at(0, 0, 0, 0).in_tz(tz),
+            //orthodox Christmas looks forward to next year from December
+            //I made a determination that Christmas Eve starts at 7pm (19:00)
+            1 if today.month() == 12 => date(today.year() + 1, 1, 6).at(19, 0, 0, 0).in_tz(tz),
+            1 => date(today.year(), 1, 6).at(19, 0, 0, 0).in_tz(tz),
+            7 => date(today.year(), 7, 25).at(19, 0, 0, 0).in_tz(tz),
+            _ => date(today.year(), 12, 25).at(19, 0, 0, 0).in_tz(tz),
         }
         .unwrap();
 
         let span = today.until((jiff::Unit::Day, &christmas)).unwrap();
-        let days_till_christmas = span.get_days() + 1;
+        let days_till_christmas = span.get_days();
 
         let scene = match days_till_christmas {
             //Christmas season .. Christmas Adam
@@ -103,6 +106,9 @@ fn main() {
         let (term_w, term_h) = size().unwrap();
 
         print_scene(scene, term_w, term_h);
+        if term_h < 16 {
+            panic!("The terminal height is too short for the scene");
+        }
         let width = term_w as usize;
 
         //create a vector of u16's representing the star's position
