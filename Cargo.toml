@@ -1,7 +1,7 @@
 [package]
 name = "naTERMity"
-version = "1.0.0"
-edition = "2021"
+version = "2.0.0"
+edition = "2024"
 license = "GPL-3.0-or-later"
 description = "naTERMity is an animated nativity terminal screensaver"
 repository = "https://github.com/torculus/naTERMity"
